@@ -29,7 +29,7 @@ input,select,button{font:inherit;color:inherit}:focus-visible{outline:3px solid 
 #walk{display:flex;align-items:center;gap:12px;font-size:15px}#walk input{flex:1;min-width:0;height:44px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}#walk input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#cfdcea}#walk input::-moz-range-track{height:6px;border-radius:3px;background:#cfdcea}#walk input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:#e8743b;border:4px solid #fff;box-shadow:0 2px 8px #2b3a4a40}#walk input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#e8743b;border:4px solid #fff;box-shadow:0 2px 8px #2b3a4a40}
 #pick,#key{font-size:14px;color:var(--soft);text-align:center}#key{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px;margin-top:4px}#key i{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:5px}
 .say{text-align:center;margin:18px auto 0;max-width:620px}#verdict{font:700 34px/1.3 var(--serif);color:var(--or);text-align:center;margin-top:22px}#tip{margin-top:6px}
-#next{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:16px}.ln{font-size:14px;font-weight:600;padding:1px 10px;border-radius:12px;background:#fff;border-bottom:3px solid var(--l)}#next span{margin-left:4px}
+#next{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:16px}.ln{font-size:14px;font-weight:600;padding:1px 10px;border-radius:12px;background:#fff;border-bottom:3px solid var(--l)}#next span{margin-left:4px;text-align:center}
 #live{display:flex;justify-content:center;align-items:center;gap:7px;font-size:14px;color:var(--soft);margin-top:8px}#live i{flex:none;width:9px;height:9px;border-radius:50%;background:#b3bfcc}#live.on i{background:#3c9a62}
 details{border-top:1px solid var(--line)}#more{margin-top:28px}summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-size:15px;color:var(--soft);list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:"+";width:20px}details[open] summary::before{content:"−"}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end;padding-bottom:18px}.check{display:flex;align-items:center;gap:10px;min-height:46px;font-size:16px;color:var(--ink)}.check input{width:22px;height:22px;accent-color:#e8743b}
@@ -53,7 +53,7 @@ footer{font-size:14px;color:var(--soft);padding-bottom:40px}footer p{border-top:
    <label>天气<select id="wx"><option value="now">实时预报</option><option value="hot">2026 年很热的一天</option><option value="july">7 月常见的一天</option><option value="jan">1 月常见的一天</option><option value="own">自己填气温</option></select></label>
    <label class="set">出发时间<input type="time" id="time"></label><label class="set">星期<select id="day"><option value="0">工作日</option><option value="1">周六</option><option value="2">周日</option></select></label>
    <label id="ownl">室外气温（°C）<input type="number" id="own" min="-25" max="45"></label>
-   <label>走到上车的站台（分钟，含安检）<input type="number" id="w1" min="0" max="60" inputmode="numeric"></label><label>出站走到家（分钟）<input type="number" id="w2" min="0" max="60" inputmode="numeric"></label>
+   <label>走到上车的站台（分钟，含安检）<input type="number" id="w1" min="0" max="60" inputmode="numeric"></label><label>从站台走到家（分钟，含出站）<input type="number" id="w2" min="0" max="60" inputmode="numeric"></label>
    <label class="check"><input type="checkbox" id="bag">用保温袋</label></div></details>
 </main>
 <dialog id="dlg" aria-labelledby="dt"><div class="dh"><h2 id="dt"></h2><button type="button" id="dx" aria-label="关闭">×</button></div><div id="lines"></div><div id="stops"></div></dialog>
@@ -70,7 +70,7 @@ import{load,route}from'./core.js';import{share,SIZES,LIM,state}from'./melt.js';
 const $=i=>document.getElementById(i),TZ='Asia/Shanghai';
 // Mass kg, surface m2, specific heat J/kgK, start temperature C. Assumed sizes; see docs/beijing.md
 const FOOD={shu:{n:'烤红薯',u:'约 400 克',m:.4,a:.035,c:3660,T:85},li:{n:'糖炒栗子',u:'约 500 克',m:.5,a:.05,c:2700,T:85},cha:{n:'热奶茶',u:'500 毫升',m:.5,a:.036,c:4000,T:70},bing:{n:'煎饼果子',u:'约 350 克',m:.35,a:.045,c:3000,T:80},gun:{n:'单支雪糕',u:'约 70 克',ice:SIZES[2]},pin:{n:'一桶冰淇淋',u:'473 毫升',ice:SIZES[0]},bcha:{n:'冰奶茶',u:'500 毫升',ice:1,m:.5,a:.036,c:4000,T:2,g:.12}};// g: kg of ice
-const ICE=['还是硬的','有点软','化了一半','化成汤了'],HOT=['还烫嘴','热乎的','只剩温了','凉了'],COLD=['满满的冰','冰块还在','冰化完了','不冰了'],HC=[60,50,38],BUY=6,BACK=4;
+const ICE=['还是硬的','有点软','化了一半','化成汤了'],HOT=['还烫嘴','热乎的','只剩温了','凉了'],COLD=['满满的冰','冰化了一些','冰快没了','不冰了'],HC=[60,50,38],BUY=6,BACK=4;
 const S={a:'国贸',b:'天通苑',food:'',when:'now',time:'18:30',day:0,wx:'now',own:0,w1:8,w2:10,bag:false,pick:-1};
 let D,N,ix,fc=null,scene=null,view=null;const COL={hot:['#e8743b','#f4a55f','#f2d3a8','#a9c6e8'],ice:['#4f86d9','#8ab4ee','#f3a3ae','#d8b9b4']};
 const hm=m=>{const t=((Math.round(m)%1440)+1440)%1440;return String(t/60|0).padStart(2,'0')+':'+String(t%60).padStart(2,'0')},nm=i=>D.stations[i][0],ln=l=>D.lines[D.ld[l][0]];
@@ -84,11 +84,13 @@ const sta=m=>lerp(out(m),[[5,18],[21,19],[33,27]]),car=m=>lerp(out(m),[[5,18.7],
 // Waiting and changing in stations, then riding, from minute t to the end of route r
 const trip=(r,t)=>r.flatMap(l=>{const s=[[l.dep-t,1],[l.arr-l.dep,2]];t=l.arr;return s});
 // segs [[minutes, 0 outdoors | 1 station | 2 carriage]] from minute t: f = share melted, or T = temperature left
-function run(F,segs,t){let v=F.ice?0:F.T;const k=S.bag?.35:1;for(const[d,u]of segs)for(let r=d;r>0;){const n=Math.min(1,r),A=AIR[u](t+n/2);v=F.g?Math.max(0,v+10*F.a*(A-F.T-Math.max(0,v-1)*F.g*334e3/(F.m*F.c))*60*k*n/(F.g*334e3)):F.ice?v+share(A,F.ice.m,F.ice.a)*k*n:A+(v-A)*Math.exp(-7*F.a*60*k*n/(F.m*F.c));t+=n;r-=n}
- return{v,s:F.g?(v<.5?0:v<1?1:(v-1)*F.g*334e3/(F.m*F.c)<10?2:3):F.ice?state(v):v>=HC[0]?0:v>=HC[1]?1:v>=HC[2]?2:3}}
+function run(F,segs,t){let v=F.ice?0:F.T,below=0;const k=S.bag?.35:1;for(const[d,u]of segs)for(let r=d;r>0;){const n=Math.min(1,r),A=AIR[u](t+n/2),was=v;v=F.g?Math.max(0,v+10*F.a*(A-F.T-Math.max(0,v-1)*F.g*334e3/(F.m*F.c))*60*k*n/(F.g*334e3)):F.ice?v+share(A,F.ice.m,F.ice.a)*k*n:A+(v-A)*Math.exp(-7*F.a*60*k*n/(F.m*F.c));if(u)below+=v-was;t+=n;r-=n}
+ return{v,below,s:F.g?(v<.25?0:v<.7?1:(v-1)*F.g*334e3/(F.m*F.c)<10?2:3):F.ice?state(v):v>=HC[0]?0:v>=HC[1]?1:v>=HC[2]?2:3}}
 for(const f of Object.values(FOOD)){f.w=f.g?COLD:f.ice?ICE:HOT;f.ok=f.ice&&!f.g?0:1}
 const word=(F,q)=>F.ice?F.w[q.s]:`${HOT[q.s]}（约 ${Math.round(q.v)}°C）`;
-function plan(T,day,a,b){const base=route(N,day,a,b,T+S.w1);if(!base)return null;const F=FOOD[S.food],end=base.at(-1).arr,st=[];
+const memo={};
+function plan(T,day,a,b){const key=[T,day,a,b,S.food,S.w1,S.w2,S.bag,S.wx,S.own,fc?.got].join();if(memo.key!==key){memo.key=key;memo.p=work(T,day,a,b)}return memo.p}
+function work(T,day,a,b){const base=route(N,day,a,b,T+S.w1);if(!base)return null;const F=FOOD[S.food],end=base.at(-1).arr,st=[];
  base.forEach((l,i)=>l.stops.forEach(([s,t],j)=>{if(i&&!j){st.at(-1).x=1;st.at(-1).l2=l.ld;return}st.push({s,t,l:l.ld})}));
  st.forEach((q,i)=>{if(!i){q.r=run(F,[[S.w1,0],...trip(base,T+S.w1),[S.w2,0]],T);q.home=end+S.w2;return}
   if(i===st.length-1){q.r=run(F,[[S.w2,0]],end);q.home=end+S.w2;return}
@@ -105,11 +107,11 @@ function draw(){if(!D)return;const n=bj(),a=ix.get(S.a),b=ix.get(S.b);
  const F=p.F,ok=q=>q.r&&q.r.s<=F.ok,s0=p.st[0],se=p.st.at(-1),good=ok(s0);let rec=good?0:p.st.length-1;if(S.pick<0||S.pick>=p.st.length||!p.st[S.pick].r)S.pick=rec;
  $('verdict').textContent=good?'上车前买就行':ok(se)?'到家那站再买':se.r.s<=1?'到家那站买，也会有点软':'今天算了吧';
  const ride=p.end-T-S.w1,ch=p.base.length-1;
- $('why').textContent=`${note}${F.n}在${S.a}买，到家${word(F,s0.r)}；到${S.b}再买，到家${word(F,se.r)}。`;
+ $('why').textContent=`${note}${F.n}在${S.a}买，到家${word(F,s0.r)}；到${S.b}再买，到家${word(F,se.r)}。`+(F.ice&&out(T)<10&&s0.r.s&&s0.r.below>s0.r.v*.6?`外面虽然冷，车厢里还有 ${Math.round(car(T+S.w1+ride/2))}°C 左右，主要是在地铁里化的。`:'');
  const mid=p.st.findIndex((q,i)=>i&&i<p.st.length-1&&ok(q)&&q.home-se.home<=20);let tip='';
  if(!good&&ok(se)&&mid>0)tip=`${S.b}附近不方便买的话，最早可以在${nm(p.st[mid].s)}出站买，晚到家 ${p.st[mid].home-se.home} 分钟。`;
  if(!good&&!S.bag){S.bag=true;const w=run(F,[[S.w1,0],...trip(p.base,T+S.w1),[S.w2,0]],T);S.bag=false;if(w.s<=F.ok)tip+=`带个保温袋，在${S.a}买也行，到家${word(F,w)}。`}$('tip').textContent=tip;
- const l0=p.base[0];$('next').innerHTML=p.base.map(l=>`<b class="ln" style="--l:${ln(l.ld)[1]}">${ln(l.ld)[0]}</b>`).join('')+`<span>${hm(l0.dep)} 上车，路上 ${ride} 分钟，${hm(p.end+S.w2)} 到家</span>`;
+ const l0=p.base[0];$('next').innerHTML=p.base.map(l=>`<b class="ln" style="--l:${ln(l.ld)[1]}">${ln(l.ld)[0]}</b>`).join('')+`<span>${hm(l0.dep)} 上车，等车坐车共 ${ride} 分钟${ch?`，换乘 ${ch} 次`:''}，${hm(p.end+S.w2)} 到家</span>`;
  {const L=S.wx==='now'&&fc;$('live').className=L?'on':'';$('live').lastElementChild.textContent=L?`实时天气：北京${S.when==='now'&&!note?'现在':hm(T)} ${Math.round(out(T))}°C，Open-Meteo 预报，${hm(fc.at)} 获取`:S.wx==='now'?`实时天气没连上，先按 2026 年 ${n.mon+1} 月常见气温算，约 ${Math.round(out(T))}°C`:`按你选的天气，${hm(T)} 室外约 ${Math.round(out(T))}°C`}
  const C=COL[F.ice?'ice':'hot'],q=p.st[S.pick],late=q.home-se.home,n1=p.st.length;
  $('key').innerHTML=F.w.map((w,i)=>`<span><i style="background:${C[i]}"></i>${w}</span>`).join('');

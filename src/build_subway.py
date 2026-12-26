@@ -2,7 +2,7 @@
 
 Usage: python src/build_subway.py path/to/Beijing-Subway-Tools   (only its data files are read)
 """
-import collections, copy, json, sys
+import math, collections, copy, json, sys
 from pathlib import Path
 import pyjson5
 
@@ -127,6 +127,12 @@ meta = pyjson5.decode((SRC / "metadata.json5").read_text())
 lines = [l for l in lines if l.name != "首都机场线"]  # runs a loop between terminals; left out of this version
 ld = {(l.name, d): i for i, (l, d) in enumerate((l, d) for l in lines for d in l.dirs)}
 
+def walk(r):
+    """Minutes to change trains at an ordinary pace. The source times assume the best door and a fast walk, so use its distance and steps."""
+    d, s = r["distance"], r["stairs"]
+    if s == 0 and d <= 20: return 1  # across the platform
+    return max(math.ceil((40 + d) / 66 + s / 80 + 1), math.ceil(r["minutes"]))  # 40 m along the platform, 66 m/min, 80 steps/min, 1 min of crowding
+
 def transfers():
     """station -> {(from line+direction, to line+direction): whole minutes}, without the time-limited shortcuts"""
     out = {}
@@ -138,7 +144,7 @@ def transfers():
                 F = [i for (n, d), i in ld.items() if n == r["from"] and r.get("from_direction", d) == d]
                 T = [i for (n, d), i in ld.items() if n == r["to"] and r.get("to_direction", d) == d]
                 for f in F:
-                    for t in T: m.setdefault((t, f) if rev else (f, t), -int(-r["minutes"] // 1))
+                    for t in T: m.setdefault((t, f) if rev else (f, t), walk(r))
         out[st] = m
     return out
 
