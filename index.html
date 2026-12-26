@@ -61,6 +61,7 @@ footer{font-size:14px;color:var(--soft);padding-bottom:40px}footer p{border-top:
 <details><summary>数据从哪来</summary><ul>
 <li>天气：<a href="https://open-meteo.com/">Open-Meteo</a> 逐时预报，打开页面时实时获取。历史气温：<a href="https://registry.opendata.aws/noaa-ghcnh/">NOAA</a>，北京大兴机场 2026 年记录。</li>
 <li>地铁：<a href="https://github.com/Mick235711/Beijing-Subway-Tools">Beijing-Subway-Tools</a> 整理的时刻表和换乘时间（2026 年 12 月 24 日版），不是列车实时位置，也没有计入节假日调整。暂时没有首都机场线和 12 月 26 日开通的 22 号线。</li>
+<li>站台和车厢温度：没有实时数据。冬天按<a href="https://doi.org/10.3390/buildings16244921">北京 11 个地铁站的实测</a>换算，站台约 18°C、车厢约 19°C；夏天是假设。各站、各车厢可能差好几度。</li>
 <li>站点位置：<a href="https://overturemaps.org/">Overture Maps</a>（© OpenStreetMap 贡献者）。</li>
 <li>你的位置只在这台设备上使用，不会上传。这台设备会记住你选的两个站。</li>
 <li><a href="https://github.com/croissantkeeper/cheng-dao-jia/blob/main/docs/method.md">完整算法、来源和局限（GitHub）</a></li></ul></details></footer>
@@ -77,17 +78,21 @@ const bj=()=>{const p=new Intl.DateTimeFormat('en-US',{timeZone:TZ,weekday:'shor
 const kind=d=>D.days[d<5?0:d-4];
 const series=()=>S.wx==='own'?Array(24).fill(+S.own):S.wx==='hot'?D.weather.hot:S.wx==='july'?D.weather.july:S.wx==='jan'?D.weather.months[0]:fc?fc.t:D.weather.months[bj().mon];
 const out=m=>{const a=series(),L=a.length,x=m/60,i=Math.floor(x),at=k=>L>24?a[Math.min(k,L-1)]:a[k%24];return at(i)+(at(i+1)-at(i))*(x-i)};
-const sub=m=>Math.max(20,Math.min(26,out(m)));// station and carriage air
-// segs [[minutes, underground]] from minute t: f = share melted, or T = temperature left
-function run(F,segs,t){let v=F.ice?0:F.T;const k=S.bag?.35:1;for(const[d,u]of segs)for(let r=d;r>0;){const n=Math.min(1,r),A=(u?sub:out)(t+n/2);v=F.g?Math.max(0,v+10*F.a*(A-F.T-Math.max(0,v-1)*F.g*334e3/(F.m*F.c))*60*k*n/(F.g*334e3)):F.ice?v+share(A,F.ice.m,F.ice.a)*k*n:A+(v-A)*Math.exp(-7*F.a*60*k*n/(F.m*F.c));t+=n;r-=n}
+// Air inside, from outdoor temperature: cold end measured in 11 Beijing stations (Ye et al. 2026), warm end assumed. See docs/method.md
+const lerp=(x,K)=>{if(x<=K[0][0])return K[0][1];for(let i=1;i<K.length;i++)if(x<=K[i][0])return K[i-1][1]+(K[i][1]-K[i-1][1])*(x-K[i-1][0])/(K[i][0]-K[i-1][0]);return K.at(-1)[1]};
+const sta=m=>lerp(out(m),[[5,18],[21,19],[33,27]]),car=m=>lerp(out(m),[[5,18.7],[21,25],[30,26]]),AIR=[out,sta,car];
+// Waiting and changing in stations, then riding, from minute t to the end of route r
+const trip=(r,t)=>r.flatMap(l=>{const s=[[l.dep-t,1],[l.arr-l.dep,2]];t=l.arr;return s});
+// segs [[minutes, 0 outdoors | 1 station | 2 carriage]] from minute t: f = share melted, or T = temperature left
+function run(F,segs,t){let v=F.ice?0:F.T;const k=S.bag?.35:1;for(const[d,u]of segs)for(let r=d;r>0;){const n=Math.min(1,r),A=AIR[u](t+n/2);v=F.g?Math.max(0,v+10*F.a*(A-F.T-Math.max(0,v-1)*F.g*334e3/(F.m*F.c))*60*k*n/(F.g*334e3)):F.ice?v+share(A,F.ice.m,F.ice.a)*k*n:A+(v-A)*Math.exp(-7*F.a*60*k*n/(F.m*F.c));t+=n;r-=n}
  return{v,s:F.g?(v<.5?0:v<1?1:(v-1)*F.g*334e3/(F.m*F.c)<10?2:3):F.ice?state(v):v>=HC[0]?0:v>=HC[1]?1:v>=HC[2]?2:3}}
 for(const f of Object.values(FOOD)){f.w=f.g?COLD:f.ice?ICE:HOT;f.ok=f.ice&&!f.g?0:1}
 const word=(F,q)=>F.ice?F.w[q.s]:`${HOT[q.s]}（约 ${Math.round(q.v)}°C）`;
 function plan(T,day,a,b){const base=route(N,day,a,b,T+S.w1);if(!base)return null;const F=FOOD[S.food],end=base.at(-1).arr,st=[];
  base.forEach((l,i)=>l.stops.forEach(([s,t],j)=>{if(i&&!j){st.at(-1).x=1;st.at(-1).l2=l.ld;return}st.push({s,t,l:l.ld})}));
- st.forEach((q,i)=>{if(!i){q.r=run(F,[[S.w1,0],[end-T-S.w1,1],[S.w2,0]],T);q.home=end+S.w2;return}
+ st.forEach((q,i)=>{if(!i){q.r=run(F,[[S.w1,0],...trip(base,T+S.w1),[S.w2,0]],T);q.home=end+S.w2;return}
   if(i===st.length-1){q.r=run(F,[[S.w2,0]],end);q.home=end+S.w2;return}
-  const r=route(N,day,q.s,b,q.t+BUY+BACK);if(!r)return;const e=r.at(-1).arr;q.r=run(F,[[2,0],[e-q.t-BUY-2,1],[S.w2,0]],q.t+BUY);q.home=e+S.w2});
+  const r=route(N,day,q.s,b,q.t+BUY+BACK);if(!r)return;const e=r.at(-1).arr;q.r=run(F,[[2,0],...trip(r,q.t+BUY+2),[S.w2,0]],q.t+BUY);q.home=e+S.w2});
  return{base,st,end,F}}
 function draw(){if(!D)return;const n=bj(),a=ix.get(S.a),b=ix.get(S.b);
  if(!S.food)S.food=out(S.when==='now'?n.m:+S.time.slice(0,2)*60)<15?'shu':'gun';
@@ -103,7 +108,7 @@ function draw(){if(!D)return;const n=bj(),a=ix.get(S.a),b=ix.get(S.b);
  $('why').textContent=`${note}${F.n}在${S.a}买，到家${word(F,s0.r)}；到${S.b}再买，到家${word(F,se.r)}。`;
  const mid=p.st.findIndex((q,i)=>i&&i<p.st.length-1&&ok(q)&&q.home-se.home<=20);let tip='';
  if(!good&&ok(se)&&mid>0)tip=`${S.b}附近不方便买的话，最早可以在${nm(p.st[mid].s)}出站买，晚到家 ${p.st[mid].home-se.home} 分钟。`;
- if(!good&&!S.bag){S.bag=true;const w=run(F,[[S.w1,0],[ride,1],[S.w2,0]],T);S.bag=false;if(w.s<=F.ok)tip+=`带个保温袋，在${S.a}买也行，到家${word(F,w)}。`}$('tip').textContent=tip;
+ if(!good&&!S.bag){S.bag=true;const w=run(F,[[S.w1,0],...trip(p.base,T+S.w1),[S.w2,0]],T);S.bag=false;if(w.s<=F.ok)tip+=`带个保温袋，在${S.a}买也行，到家${word(F,w)}。`}$('tip').textContent=tip;
  const l0=p.base[0];$('next').innerHTML=p.base.map(l=>`<b class="ln" style="--l:${ln(l.ld)[1]}">${ln(l.ld)[0]}</b>`).join('')+`<span>${hm(l0.dep)} 上车，路上 ${ride} 分钟，${hm(p.end+S.w2)} 到家</span>`;
  {const L=S.wx==='now'&&fc;$('live').className=L?'on':'';$('live').lastElementChild.textContent=L?`实时天气：北京${S.when==='now'&&!note?'现在':hm(T)} ${Math.round(out(T))}°C，Open-Meteo 预报，${hm(fc.at)} 获取`:S.wx==='now'?`实时天气没连上，先按 2026 年 ${n.mon+1} 月常见气温算，约 ${Math.round(out(T))}°C`:`按你选的天气，${hm(T)} 室外约 ${Math.round(out(T))}°C`}
  const C=COL[F.ice?'ice':'hot'],q=p.st[S.pick],late=q.home-se.home,n1=p.st.length;

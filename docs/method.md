@@ -20,7 +20,25 @@
 
 - 实时：[Open-Meteo](https://open-meteo.com/) 逐时预报（CC BY 4.0），由浏览器直接获取，固定取北京市中心一个点。
 - 历史：NOAA GHCNh，北京大兴机场 2026 年记录。实时天气连不上时，用当月常见（中位数）气温。
-- 站内和车厢没有实测数据，假设在 20 到 26 °C 之间，随室外变化。
+
+## 站台和车厢里多少度
+
+没有实时数据，按室外气温换算，中间按直线插值，两端以外不再变化：
+
+| 室外 | 站台、换乘通道 | 车厢 |
+|---|---|---|
+| 5 °C 及以下 | 18 °C | 18.7 °C |
+| 21 °C | 19 °C | 25 °C |
+| 30 °C | 25 °C | 26 °C |
+| 33 °C 及以上 | 27 °C | 26 °C |
+
+- **冷的一端有实测。** Ye 等 (2026) 在 2024 年 10 月 29 日到 12 月 18 日测了北京 11 个站、60 个点。全部平均：室外 9.0 °C 时，站厅 16.4 °C，站台和换乘通道 18.2 °C，车厢 19.3 °C。
+- 我们从论文图 7 读了 12 月的数（有约 0.2 °C 的读图误差）：10 节车厢平均 18.7 °C，**最低 13.9 °C，最高 22.7 °C**；地下站内平均约 18 °C，从 11.6 到 21.9 °C。所以同一天里，不同车厢就能差好几度。
+- 21 °C 这一档只有 10 月 29 日一个站的读数，很单薄。
+- **热的一端是假设。** 车厢按公开报道的夏季空调目标 24 到 26 °C 取 26 °C（只看了报道摘要）；站台 27 °C 没有找到可靠的实测。
+- 实测时室外最低 2.1 °C，更冷的天气是外推。
+- **地上站没有单独算。** 论文里唯一的地上站，站台只有 10.7 °C，接近室外。在 13 号线这类地上站等车，食物会凉得比页面说的快。
+- 走到站台的那几分钟（含安检）全部按室外算，会稍微高估冬天的降温。
 
 ## 怕化的
 
@@ -62,4 +80,5 @@
 ## 参考文献
 
 - Warren, M. M. (2015). *Understanding Melt Behavior of Ice Cream: Influence of the Microstructure and Composition on Drip-Through Rate of Ice Cream Products.* PhD dissertation, University of Wisconsin–Madison. [PDF](https://asset.library.wisc.edu/1711.dl/YXGSBY5CAAGZG8K/R/file-ed9d1.pdf)
+- Ye, Z., Liang, T., & Yu, Y. (2026). Research on the Impact of Thermal Environment and Air Quality in Urban Underground Space on Human Comfort. *Buildings*, 16(24), 4921. [doi:10.3390/buildings16244921](https://doi.org/10.3390/buildings16244921)
 - Markowska, J., Tyfa, A., Drabent, A., & Stępniak, A. (2023). The Physicochemical Properties and Melting Behavior of Ice Cream Fortified with Multimineral Preparation from Red Algae. *Foods*, 12(24), 4481. [doi:10.3390/foods12244481](https://doi.org/10.3390/foods12244481)
